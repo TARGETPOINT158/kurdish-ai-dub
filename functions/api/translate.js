@@ -1,10 +1,9 @@
 export async function onRequestPost({ request }) {
   try {
     const body = await request.json();
-
     const text = String(body.text || "").trim();
-    const source = body.source || "ckb";
-    const target = body.target || "en";
+    const source = String(body.source || "auto");
+    const target = String(body.target || "ckb");
 
     if (!text) {
       return Response.json(
@@ -13,58 +12,72 @@ export async function onRequestPost({ request }) {
       );
     }
 
-    if (new TextEncoder().encode(text).length > 500) {
+    if (text.length > 5000) {
       return Response.json(
-        { error: "دەقەکە زۆر درێژە؛ MyMemory سنووری ٥٠٠ بایت هەیە." },
+        { error: "دەقەکە زۆر درێژە." },
         { status: 413 }
       );
     }
 
-    const allowed = ["ckb", "en", "ar", "tr", "fa", "fr", "de", "es"];
-    const from = source === "auto" ? "ckb" : source;
+    const allowed = [
+      "auto", "hi", "ckb", "ku", "en",
+      "ar", "tr", "fa", "fr", "de", "es"
+    ];
 
-    if (!allowed.includes(from) || !allowed.includes(target)) {
+    if (!allowed.includes(source) || !allowed.includes(target)) {
       return Response.json(
-        { error: "زمانی سەرچاوە یان ئامانج پشتگیری ناکرێت." },
+        { error: "زمانی هەڵبژێردراو پشتگیری ناکرێت." },
         { status: 400 }
       );
     }
 
-    if (from === target) {
+    if (source === target) {
       return Response.json({ translatedText: text });
     }
 
-    const url = new URL("https://api.mymemory.translated.net/get");
+    const url = new URL(
+      "https://translate.googleapis.com/translate_a/single"
+    );
+
+    url.searchParams.set("client", "gtx");
+    url.searchParams.set("sl", source);
+    url.searchParams.set("tl", target);
+    url.searchParams.set("dt", "t");
     url.searchParams.set("q", text);
-    url.searchParams.set("langpair", `${from}|${target}`);
 
     const response = await fetch(url.toString());
-    const data = await response.json();
 
-    if (!response.ok || data.responseStatus !== 200) {
+    if (!response.ok) {
       return Response.json(
-        {
-          error: "MyMemory وەرگێڕانی ئەنجام نەدا.",
-          detail: data.responseDetails || `HTTP ${response.status}`
-        },
+        { error: "خزمەتگوزاری وەرگێڕان وەڵامی نەدا." },
         { status: 502 }
       );
     }
 
-    const translatedText = data.responseData?.translatedText;
+    const data = await response.json();
+
+    const translatedText = Array.isArray(data?.[0])
+      ? data[0]
+          .map(part => Array.isArray(part) ? part[0] || "" : "")
+          .join("")
+          .trim()
+      : "";
 
     if (!translatedText) {
       return Response.json(
-        { error: "هیچ وەرگێڕانێک نەگەڕایەوە." },
+        { error: "وەرگێڕان بەتاڵ گەڕایەوە." },
         { status: 502 }
       );
     }
 
-    return Response.json({ translatedText });
+    return Response.json({
+      translatedText,
+      provider: "Google Translate"
+    });
 
   } catch (error) {
     return Response.json(
-      { error: "هەڵەی ناوخۆیی: " + error.message },
+      { error: "هەڵەی وەرگێڕان: " + String(error.message || error) },
       { status: 500 }
     );
   }
