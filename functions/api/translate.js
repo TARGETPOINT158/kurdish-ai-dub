@@ -6,42 +6,29 @@ export async function onRequestPost({ request }) {
     const target = String(body.target || "ckb");
 
     if (!text) {
-      return Response.json(
-        { error: "دەقی ڕەسەن بەتاڵە." },
-        { status: 400 }
-      );
+      return Response.json({ error: "دەقی ڕەسەن بەتاڵە." }, { status: 400 });
     }
 
     if (text.length > 5000) {
-      return Response.json(
-        { error: "دەقەکە زۆر درێژە." },
-        { status: 413 }
-      );
+      return Response.json({ error: "دەقەکە زۆر درێژە." }, { status: 413 });
     }
 
-    const allowed = [
-      "auto", "hi", "ckb", "ku", "en",
-      "ar", "tr", "fa", "fr", "de", "es"
-    ];
+    const allowed = ["auto", "ckb", "ku", "en", "ar", "tr", "fa", "fr", "de", "es"];
 
     if (!allowed.includes(source) || !allowed.includes(target)) {
-      return Response.json(
-        { error: "زمانی هەڵبژێردراو پشتگیری ناکرێت." },
-        { status: 400 }
-      );
+      return Response.json({ error: "زمانی هەڵبژێردراو پشتگیری ناکرێت." }, { status: 400 });
     }
 
     if (source === target) {
       return Response.json({ translatedText: text });
     }
 
-    const url = new URL(
-      "https://translate.googleapis.com/translate_a/single"
-    );
+    const googleCode = code => code === "ckb" ? "ku" : code;
 
+    const url = new URL("https://translate.googleapis.com/translate_a/single");
     url.searchParams.set("client", "gtx");
-    url.searchParams.set("sl", source);
-    url.searchParams.set("tl", target);
+    url.searchParams.set("sl", googleCode(source));
+    url.searchParams.set("tl", googleCode(target));
     url.searchParams.set("dt", "t");
     url.searchParams.set("q", text);
 
@@ -49,7 +36,7 @@ export async function onRequestPost({ request }) {
 
     if (!response.ok) {
       return Response.json(
-        { error: "خزمەتگوزاری وەرگێڕان وەڵامی نەدا." },
+        { error: `خزمەتگوزاری وەرگێڕان هەڵەی ${response.status}ی دا.` },
         { status: 502 }
       );
     }
@@ -57,17 +44,11 @@ export async function onRequestPost({ request }) {
     const data = await response.json();
 
     const translatedText = Array.isArray(data?.[0])
-      ? data[0]
-          .map(part => Array.isArray(part) ? part[0] || "" : "")
-          .join("")
-          .trim()
+      ? data[0].map(part => Array.isArray(part) ? part[0] || "" : "").join("").trim()
       : "";
 
     if (!translatedText) {
-      return Response.json(
-        { error: "وەرگێڕان بەتاڵ گەڕایەوە." },
-        { status: 502 }
-      );
+      return Response.json({ error: "وەرگێڕان بەتاڵ گەڕایەوە." }, { status: 502 });
     }
 
     return Response.json({
