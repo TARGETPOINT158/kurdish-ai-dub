@@ -34,4 +34,3 @@ $('stop').addEventListener('click',()=>{if(controller)controller.abort();$('audi
 $('download').addEventListener('click',()=>{if(!audioURL)return;const a=document.createElement('a');a.href=audioURL;a.download='kurdish-ai-dub.mp3';document.body.appendChild(a);a.click();a.remove();});
 if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
 </script></body></html>
-
